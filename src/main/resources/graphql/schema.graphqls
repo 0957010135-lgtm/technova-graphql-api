@@ -1,0 +1,300 @@
+"""
+Esquema GraphQL - Sistema de Gestion Academica de TechNova University.
+
+Modelo de relaciones:
+  Docente   1---N  Curso
+  Asignatura 1---N  Curso
+  Curso     1---N  Matricula
+  Estudiante 1---N  Matricula
+
+Un Curso representa un "paralelo": una Asignatura especifica, dictada por un
+unico Docente, en un periodo academico determinado. Esto permite que una misma
+Asignatura sea impartida por distintos Docentes en distintos paralelos, mientras
+que cada Curso concreto tiene un solo Docente.
+"""
+
+# ==================== ENUMS ====================
+
+enum Sexo {
+    M
+    F
+}
+
+enum EstadoCivil {
+    SOLTERO
+    CASADO
+    DIVORCIADO
+    VIUDO
+    UNION_LIBRE
+}
+
+enum TipoIdentificacion {
+    CEDULA
+    PASAPORTE
+}
+
+enum EstadoMatricula {
+    ACTIVA
+    RETIRADA
+    APROBADA
+    REPROBADA
+}
+
+# ==================== TYPES ====================
+
+"""
+Campos de informacion general, comunes a Estudiante y Docente.
+GraphQL no soporta herencia de types de forma nativa para objetos concretos
+sin usar interfaces; aqui usamos una interface para documentar los campos
+compartidos y evitar repetirlos visualmente en el esquema.
+"""
+interface Persona {
+    id: ID!
+    nombres: String!
+    apellidos: String!
+    correo: String!
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String!
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+}
+
+type Estudiante implements Persona {
+    id: ID!
+    nombres: String!
+    apellidos: String!
+    correo: String!
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String!
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+    codigoEstudiante: String!
+    "Todas las matriculas (historicas y activas) del estudiante."
+    matriculas: [Matricula!]!
+}
+
+type Docente implements Persona {
+    id: ID!
+    nombres: String!
+    apellidos: String!
+    correo: String!
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String!
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+    tituloAcademico: String
+    especialidad: String
+    "Todos los cursos (paralelos) que dicta o ha dictado este docente."
+    cursos: [Curso!]!
+}
+
+type Asignatura {
+    id: ID!
+    nombre: String!
+    codigo: String!
+    "Numero de creditos academicos, segun el sistema regulado por el CES en Ecuador."
+    creditos: Int!
+    horasSemanales: Int!
+    descripcion: String
+    nivel: Int
+    "Todos los paralelos en los que se ha dictado esta asignatura."
+    cursos: [Curso!]!
+}
+
+type Curso {
+    id: ID!
+    paralelo: String!
+    periodoAcademico: String!
+    cupoMaximo: Int!
+    aula: String
+    asignatura: Asignatura!
+    docente: Docente!
+    "Estudiantes matriculados en este paralelo especifico."
+    matriculas: [Matricula!]!
+    "Cupos disponibles = cupoMaximo - matriculas activas/aprobadas."
+    cupoDisponible: Int!
+}
+
+type Matricula {
+    id: ID!
+    fechaMatricula: String!
+    estado: EstadoMatricula!
+    notaFinal: Float
+    estudiante: Estudiante!
+    curso: Curso!
+}
+
+"""
+Resultado de una consulta consolidada pensada para resolver, en una unica
+peticion GraphQL, lo que en REST requeriria multiples llamadas encadenadas
+(datos del estudiante + sus cursos activos + su historial + sus metricas).
+"""
+type ReporteAcademico {
+    estudiante: Estudiante!
+    totalCreditosAprobados: Int!
+    promedioGeneral: Float
+    cursosActivos: [Curso!]!
+    materiasAprobadas: [Matricula!]!
+    materiasReprobadas: [Matricula!]!
+}
+
+# ==================== INPUTS ====================
+
+input EstudianteInput {
+    nombres: String!
+    apellidos: String!
+    correo: String!
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String!
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+    codigoEstudiante: String!
+}
+
+"Todos los campos son opcionales: solo se actualizan los que se envien."
+input EstudianteUpdateInput {
+    nombres: String
+    apellidos: String
+    correo: String
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+    codigoEstudiante: String
+}
+
+input DocenteInput {
+    nombres: String!
+    apellidos: String!
+    correo: String!
+    fechaNacimiento: String
+    sexo: Sexo
+    estadoCivil: EstadoCivil
+    tipoSangre: String
+    etnia: String
+    tipoIdentificacion: TipoIdentificacion
+    numeroIdentificacion: String!
+    lugarNacimiento: String
+    lugarResidencia: String
+    discapacidad: Boolean
+    nacionalidad: String
+    tituloAcademico: String
+    especialidad: String
+}
+
+input AsignaturaInput {
+    nombre: String!
+    codigo: String!
+    creditos: Int!
+    horasSemanales: Int!
+    descripcion: String
+    nivel: Int
+}
+
+"Todos los campos son opcionales: solo se actualizan los que se envien."
+input AsignaturaUpdateInput {
+    nombre: String
+    codigo: String
+    creditos: Int
+    horasSemanales: Int
+    descripcion: String
+    nivel: Int
+}
+
+input CursoInput {
+    paralelo: String!
+    periodoAcademico: String!
+    cupoMaximo: Int!
+    aula: String
+    asignaturaId: ID!
+    docenteId: ID!
+}
+
+input MatriculaInput {
+    estudianteId: ID!
+    cursoId: ID!
+}
+
+# ==================== QUERIES ====================
+
+type Query {
+    "Lista todos los estudiantes registrados."
+    estudiantes: [Estudiante!]!
+    "Consulta un estudiante especifico junto con las asignaturas/cursos matriculados."
+    estudiante(id: ID!): Estudiante
+
+    "Lista todos los docentes registrados."
+    docentes: [Docente!]!
+    "Obtiene un docente junto con las asignaturas (cursos) que imparte."
+    docente(id: ID!): Docente
+
+    "Lista todas las asignaturas del plan de estudios."
+    asignaturas: [Asignatura!]!
+    "Consulta una asignatura junto con sus cursos y estudiantes matriculados."
+    asignatura(id: ID!): Asignatura
+
+    "Lista todos los cursos (paralelos) registrados."
+    cursos: [Curso!]!
+    "Consulta un curso especifico."
+    curso(id: ID!): Curso
+
+    "Genera un reporte academico personalizado y consolidado para un estudiante, en una sola consulta."
+    reporteAcademico(estudianteId: ID!): ReporteAcademico!
+}
+
+# ==================== MUTATIONS ====================
+
+type Mutation {
+    "Registra un nuevo estudiante."
+    crearEstudiante(input: EstudianteInput!): Estudiante!
+    "Registra un nuevo docente."
+    crearDocente(input: DocenteInput!): Docente!
+    "Registra una nueva asignatura."
+    crearAsignatura(input: AsignaturaInput!): Asignatura!
+    "Crea un nuevo curso (paralelo) para una asignatura, con un docente asignado."
+    crearCurso(input: CursoInput!): Curso!
+    "Matricula a un estudiante en un curso especifico."
+    matricularEstudiante(input: MatriculaInput!): Matricula!
+
+    "Actualiza la informacion de un estudiante existente."
+    actualizarEstudiante(id: ID!, input: EstudianteUpdateInput!): Estudiante!
+    "Actualiza la informacion de una asignatura existente."
+    actualizarAsignatura(id: ID!, input: AsignaturaUpdateInput!): Asignatura!
+    "Actualiza el estado y/o la nota final de una matricula."
+    actualizarMatricula(id: ID!, estado: EstadoMatricula, notaFinal: Float): Matricula!
+}
